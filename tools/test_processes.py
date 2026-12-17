@@ -2,7 +2,6 @@
 import json
 import unittest
 from pathlib import Path
-from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
 
@@ -17,48 +16,42 @@ def read(path):
 class ProcessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.guide = read(ROOT / "processes.json")
         cls.page = BeautifulSoup((WEB / "index.html").read_text(encoding="utf-8"), "html.parser")
-        cls.ids = {e["id"]: e for e in cls.page.select("[id]")}
+        cls.tasks = json.loads(cls.page.select_one("#tasksData").string)
+        cls.heads = {h["id"]: h["data-title"] for h in cls.page.select("#content :is(h1,h2,h3)[id]")}
+        cls.images = cls.page.select("#content img")
 
-    def test_links(self):
-        self.assertEqual(len(self.ids), len(self.page.select("[id]")))
-        for a in self.page.select('#content a[href^="#"]'):
-            self.assertIn(unquote(a["href"][1:]), self.ids, a)
-        for key in self.guide.get("legacy_links", {}).values():
-            self.assertEqual(self.ids[key]["data-kind"], "process")
-
-    def test_sections(self):
+    def test_instruction_stays_separate(self):
+        self.assertIsNone(self.page.select_one("#content #tasks, #content [data-kind=process], #toc #tasks"))
+        self.assertFalse(self.page.select_one("#tasks").has_attr("open"))
+        self.assertIsNone(self.page.select_one("#content [data-num]"))
         index = read(WEB / "sections.json")
-        headers = self.page.select("#content h1, #content h2, #content h3")
-        self.assertEqual([s["id"] for s in index], [h["id"] for h in headers])
-        self.assertEqual(len(headers), len({h["data-num"] for h in headers}))
+        self.assertEqual(list(self.heads), [s["id"] for s in index])
         stats = read(WEB / "stats.json")
         self.assertEqual(stats["headings"], len(index))
-        self.assertEqual(stats["images"], len(self.page.select("#content img")))
+        self.assertEqual(stats["images"], len(self.images))
+        self.assertTrue(set(self.heads).isdisjoint(t["id"] for t in self.tasks))
 
-    def test_tasks(self):
-        for item in self.guide["principles"] + self.guide["processes"]:
-            with self.subTest(section=item["id"]):
-                h = self.ids[item["id"]]
-                self.assertEqual(h["data-title"], item["title"])
-                body = h.find_next_sibling()
-                targets = {a["href"][1:] for a in body.select(".related a")}
-                for link in item["ref"]:
-                    self.assertIn(link["id"], targets)
-                    self.assertEqual(self.ids[link["id"]]["data-title"], link["title"])
-                for key in item.get("related", []):
-                    self.assertIn(key, targets)
-                if "steps" not in item:
-                    continue
-                self.assertEqual(h.get("data-mp", "").split(), item["mp"])
-                self.assertEqual(h["data-scheme"].split(), item["scheme"])
-                self.assertEqual(len(body.select(".process-steps li")), len(item["steps"]))
-                self.assertEqual(len(body.select("[data-screen]")),
-                                 sum("screen" in step for step in item["steps"]))
-                for btn in body.select("[data-screen]"):
-                    img = self.ids[btn["data-screen"]]
-                    self.assertTrue((WEB / img["data-src"]).is_file())
+    def test_links(self):
+        source = read(ROOT / "processes.json")["processes"]
+        self.assertEqual([t["id"] for t in source], [t["id"] for t in self.tasks])
+        for task, original in zip(self.tasks, source):
+            with self.subTest(task=task["id"]):
+                self.assertEqual(task["ref"], [link["id"] for link in original["ref"]])
+                for link in original["ref"]:
+                    self.assertEqual(self.heads[link["id"]], link["title"])
+                self.assertTrue(set(task["related"]).issubset(t["id"] for t in self.tasks))
+
+    def test_illustrations(self):
+        for task, original in zip(self.tasks, read(ROOT / "processes.json")["processes"]):
+            with self.subTest(task=task["id"]):
+                self.assertEqual(len(task["steps"]), len(original["steps"]))
+                for step, src in zip(task["steps"], original["steps"]):
+                    if "screen" in src:
+                        img = self.images[step["image"]]
+                        self.assertEqual(img.find_previous(["h1", "h2", "h3"])["id"], src["screen"]["ref"])
+                        self.assertEqual(step["caption"], src["screen"]["caption"])
+                        self.assertTrue((WEB / img["data-src"]).is_file())
 
 
 if __name__ == "__main__":

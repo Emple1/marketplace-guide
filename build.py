@@ -247,10 +247,6 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
                 return p["id"]
         return None
 
-    # Для удалённых закладок в старом оглавлении есть проверенные замены.
-    guide = json.loads((ROOT / "processes.json").read_text(encoding="utf-8"))
-    process_ids = {p["id"] for p in guide["processes"]}
-    legacy = {norm(label): key for label, key in guide.get("legacy_links", {}).items()}
     for a in soup.find_all("a", href=True):
         if not a["href"].startswith("#"):
             continue
@@ -259,8 +255,6 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
             target = find_by_text(a) or target
         if target in ids:
             a["href"] = "#" + target
-        elif legacy.get(norm(text_of(a))) in process_ids:
-            a["href"] = "#" + legacy[norm(text_of(a))]
         else:
             print(f"  · битая ссылка в документе: «{text_of(a)[:70]}» — раздел, на который она ведёт, удалён")
             a.unwrap()
@@ -349,7 +343,7 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
     if support_url:
         link_support(soup, support_url)
     tag_marketplaces(soup, matrix)
-    return render_processes(soup, guide)
+    return str(soup)
 
 
 # «обратитесь в службу поддержки», «заявки на техподдержку» … — ссылкой делаем слова про поддержку
@@ -554,146 +548,6 @@ def tag_marketplaces(soup, matrix=None):
             print(f"  · строка матрицы не нашла раздел: «{key}»")
 
 
-MP_NAMES = dict(wb="Wildberries", ozon="Ozon", ym="Яндекс Маркет", mm="МегаМаркет",
-                ali="AliExpress", mvideo="М.Видео", lamoda="Lamoda")
-
-
-def render_processes(soup, data):
-    """Добавляем навигацию только после разметки исходного документа."""
-    esc = html.escape
-    articles = data["principles"] + data["processes"]
-    ids = {e["id"] for e in soup.select("[id]")}
-    by_id = {}
-    for item in articles:
-        key = item["id"]
-        if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
-            raise ValueError(f"Недопустимый id раздела: {key}")
-        if key in ids or key in by_id or key in {"principles", "how-to", "reference"}:
-            raise ValueError(f"Повтор id раздела: {key}")
-        by_id[key] = item
-
-    # Нумерация не входит в текст и отпечаток. В приложениях бывает h3 сразу за h1.
-    refs, captions, stack = {}, {}, []
-    counts = [0] * 7
-    section = scheme = None
-    for el in soup.find_all(recursive=False):
-        if el.name in ("h1", "h2", "h3"):
-            level = int(el.name[1])
-            while stack and stack[-1][0] >= level:
-                stack.pop()
-            depth = len(stack) + 1
-            counts[depth] += 1
-            counts[depth+1:] = [0] * (6-depth)
-            el["data-num"] = "3." + ".".join(map(str, counts[1:depth+1]))
-            el["data-level"] = str(depth + 1)
-            section = el["id"]
-            refs[section] = el
-            models = set(re.findall(r"\bfb[so]\b", el["data-title"].lower()))
-            scheme = " ".join(sorted(models)) if models else (stack[-1][1] if stack else "")
-            stack.append((level, scheme))
-        if scheme:
-            el["data-scheme"] = scheme
-        if el.name == "figure" and el.figcaption and el.img:
-            label = re.sub(r"^Рисунок\s*\d*\s*[-–—.]?\s*", "", text_of(el.figcaption))
-            captions.setdefault((section, label), []).append(el.img)
-
-    def resolve(link):
-        key = link["id"]
-        target = refs.get(key)
-        if target is None:
-            matches = [h for h in refs.values() if norm_title(h["data-title"]) == norm_title(link["title"])]
-            target = matches[0] if len(matches) == 1 else None
-            print(f"  ⚠ processes.json: якорь {key} не найден, " +
-                  (f'замена #{target["id"]}' if target else "ссылка пропущена"))
-        elif target["data-title"] != link["title"]:
-            print(f"  ⚠ processes.json: изменился заголовок #{key}")
-        return target
-
-    def links(item):
-        out = []
-        for key in item.get("related", []):
-            if key not in by_id:
-                print(f"  ⚠ processes.json: нет связанного процесса #{key}")
-                continue
-            out.append(f'<a href="#{esc(key)}">{esc(by_id[key]["title"])}</a>')
-        for link in item["ref"]:
-            h = resolve(link)
-            if h is not None:
-                out.append(f'<a href="#{esc(h["id"])}">{h["data-num"]} · {esc(h["data-title"])}</a>')
-        return '<div class="related"><strong>См. также</strong> ' + " ".join(out) + '</div>'
-
-    def head(level, key, title, num, attrs=""):
-        title, key = esc(title), esc(key)
-        return (f'<h{level} id="{key}" data-title="{title}" data-num="{num}" {attrs}>{title}'
-                f'<a class="anchor" href="#{key}" title="Скопировать ссылку на раздел">{LINK_ICON}</a></h{level}>')
-
-    def flow(labels):
-        return '<div class="process-flow">' + " ".join(f'<span>{esc(t)}</span>' for t in labels) + '</div>'
-
-    def step_html(item, i, step):
-        body = re.sub("«([^»]+)»", r"<strong>«\1»</strong>", esc(step["text"]))
-        shot = step.get("screen")
-        if shot:
-            imgs = captions.get((shot["ref"], shot["caption"]), [])
-            if len(imgs) == 1:
-                img = imgs[0]
-                if not img.get("id"):
-                    img["id"] = f'screen-{item["id"]}-{i}'
-                body += (f' <button class="screen" data-screen="{esc(img["id"])}" '
-                         f'title="{esc(shot["caption"])}">Показать на экране 1С</button>')
-            else:
-                print(f'  ⚠ processes.json: {item["id"]}, рисунок не найден однозначно: {shot}')
-        return f'<li>{body}</li>'
-
-    out = [head(1, "principles", "Назначение и принципы работы", "1"),
-           '<div class="overview">' + flow(data["flow"]) + '</div>']
-    for i, item in enumerate(data["principles"], 1):
-        out += [head(2, item["id"], item["title"], f"1.{i}", 'data-kind="intro"'),
-                f'<div class="intro"><p>{esc(item["lead"])}</p>{links(item)}</div>']
-    out.append(head(1, "how-to", "Как сделать", "2"))
-    groups = {}
-    for i, item in enumerate(data["processes"], 1):
-        group = item["group"]
-        groups.setdefault(group, []).append(item)
-        item["num"] = f"2.{i}"
-    out.append('<div class="directory">')
-    for group, items in groups.items():
-        out.append(f'<div><strong>{esc(group)}</strong>')
-        for p in items:
-            out.append(f'<a href="#{esc(p["id"])}">{esc(p["title"])}</a>')
-        out.append('</div>')
-    out.append('</div>')
-
-    for p in data["processes"]:
-        if not p["scheme"] or set(p["scheme"]) - {"fbs", "fbo"} or not p["steps"]:
-            raise ValueError(f'Проверьте схему и шаги процесса {p["id"]}')
-        mp = p["mp"]
-        filters = f'data-scheme="{esc(" ".join(p["scheme"]))}"'
-        if mp:
-            filters += f' data-mp="{esc(" ".join(mp))}"'
-        attrs = (f'data-kind="process" data-config="{esc(p["config"])}" '
-                 f'data-group="{esc(p["group"])}" {filters}')
-        out.append(head(2, p["id"], p["title"], p["num"], attrs))
-        tags = [MP_NAMES[m] for m in mp] if mp else ["Все площадки"]
-        tags += [m.upper() for m in p["scheme"]]
-        tags.append({"all": "Все конфигурации", "ut": "УТ / КА / ERP", "unf": "УНФ / Розница"}[p["config"]])
-        out.append(f'<div class="process" {filters}><div class="badges">' +
-                   ' '.join(f'<span>{t}</span>' for t in tags) + '</div> ')
-        out.append(f'<p class="lead">{esc(p["lead"])}</p> <div class="option-context">'
-                   f'<b>Где находится</b> <span>{esc(p["where"])}</span> '
-                   f'<b>Когда использовать</b> <span>{esc(p["when"])}</span></div>')
-        out.append('<div class="subtitle">Как проходит процесс</div>' + flow(p["flow"]))
-        if p["branches"]:
-            out.append('<div class="process-branches">' + ' '.join(
-                f'<div><strong>{esc(label)}</strong> {esc(body)}</div>' for label, body in p["branches"]) + '</div> ')
-        out.append('<div class="subtitle">Пошаговая инструкция</div><ol class="process-steps">' +
-                   ' '.join(step_html(p, i, step) for i, step in enumerate(p["steps"], 1)) + '</ol>')
-        out.append(f'<div class="important"><strong>Важно</strong> {esc(p["notes"])}</div>{links(p)}</div>')
-    out.append(head(1, "reference", "Функции и возможности", "3"))
-    return "\n".join(out) + "\n" + str(soup)
-
-
-
 def footer_html(cfg):
     text = html.escape(cfg.get("footer", ""))
     url = cfg.get("support_url")
@@ -842,6 +696,59 @@ def media_index(docx_bytes):
     return {hashlib.sha1(z.read(n)).hexdigest(): n for n in z.namelist() if n.startswith("word/media/")}
 
 
+def task_data(content):
+    """Связи подсказок с готовым документом, без изменения его HTML и индекса."""
+    tasks = json.loads((ROOT / "processes.json").read_text(encoding="utf-8"))["processes"]
+    doc = BeautifulSoup(content, "html.parser")
+    heads = {h["id"]: h["data-title"] for h in doc.select("h1[id], h2[id], h3[id]")}
+    by_caption = {}
+    section = None
+    # Каждая версия использует тот же порядок иллюстраций в #content.
+    idx = 0
+    for node in doc.select("h1[id], h2[id], h3[id], img"):
+        if node.name != "img":
+            section = node["id"]
+            continue
+        fig = node.find_parent("figure")
+        if fig and fig.figcaption:
+            caption = re.sub(r"^Рисунок\s*\d*\s*[-–—.]?\s*", "", text_of(fig.figcaption))
+            by_caption.setdefault((section, caption), []).append(idx)
+        idx += 1
+
+    keys = {p["id"] for p in tasks}
+    if len(keys) != len(tasks) or keys.intersection(heads):
+        raise ValueError("Повтор id в processes.json или совпадение с якорем инструкции")
+    for task in tasks:
+        if not task["steps"] or not set(task["scheme"]) <= {"fbs", "fbo"}:
+            raise ValueError(f'Некорректный сценарий {task["id"]}')
+        refs = {}
+        for link in task["ref"]:
+            key = link["id"]
+            if key not in heads:
+                matches = [k for k, title in heads.items() if norm_title(title) == norm_title(link["title"])]
+                print(f"  ⚠ processes.json: проверьте якорь #{key}")
+                if len(matches) != 1:
+                    continue
+                key = matches[0]
+            refs[link["id"]] = key
+        task["ref"] = list(refs.values())
+        for key in task["related"]:
+            if key not in keys:
+                raise ValueError(f'Не найден связанный сценарий {key}')
+        for step in task["steps"]:
+            shot = step.pop("screen", None)
+            if not shot:
+                continue
+            section = refs.get(shot["ref"], shot["ref"])
+            found = by_caption.get((section, shot["caption"]), [])
+            if len(found) == 1:
+                step["image"] = found[0]
+                step["caption"] = shot["caption"]
+            else:
+                print(f'  ⚠ processes.json: проверьте рисунок {shot["caption"]} в #{section}')
+    return json.dumps(tasks, ensure_ascii=False).replace("<", "\\u003c")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Сборка HTML + Word из Google Doc")
     ap.add_argument("docx", nargs="?", help="путь к .docx (иначе скачать Google Doc из config.json)")
@@ -904,6 +811,7 @@ def main():
     content = postprocess(result.value, doc_id(cfg.get("google_doc", "")), cfg.get("support_url"),
                           cfg.get("collapsed", []), cfg.get("matrix_sheet"))
 
+    tasks = task_data(content)
     DIST.mkdir(exist_ok=True)
     name = cfg["file_name"]
     docx_name = f"{name}.docx"
@@ -927,7 +835,7 @@ def main():
         single = MEDIA_ATTR.sub(inline, content)
         docx_href, docx_data = docx_name, ""
     out = DIST / f"{name}.html"
-    out.write_text(render_page(cfg, single, today, docx_name, docx_href, docx_data), encoding="utf-8")
+    out.write_text(render_page(cfg, single, today, docx_name, docx_href, docx_data, tasks), encoding="utf-8")
     (DIST / "stats.json").write_text(json.dumps(stats, ensure_ascii=False), encoding="utf-8")
 
     # 2) Версия для сайта: лёгкая страница, скриншоты отдельными файлами (грузятся по мере
@@ -945,7 +853,7 @@ def main():
     web_content = MEDIA_ATTR.sub(lambda m: f'data-src="img/{web_names[m.group(1)]}" decoding="async"', content)
     web_content = web_content.replace(' loading="lazy"', '')
     (web / WEB_DOCX).write_bytes(docx_bytes)
-    (web / "index.html").write_text(render_page(cfg, web_content, today, docx_name, WEB_DOCX, ""),
+    (web / "index.html").write_text(render_page(cfg, web_content, today, docx_name, WEB_DOCX, "", tasks),
                                     encoding="utf-8")
     (web / "stats.json").write_text(json.dumps(stats, ensure_ascii=False), encoding="utf-8")
     (web / "sections.json").write_text(json.dumps(section_index(content, zf), ensure_ascii=False),
@@ -988,7 +896,7 @@ def font_face_css():
             "font-display:swap;src:url(data:font/woff2;base64," + b64 + ") format('woff2');}")
 
 
-def render_page(cfg, content, today, docx_name, docx_href, docx_data):
+def render_page(cfg, content, today, docx_name, docx_href, docx_data, tasks):
     page = (ROOT / "template.html").read_text(encoding="utf-8")
     for key, value in {
         "TITLE": html.escape(cfg["title"]),
@@ -997,6 +905,8 @@ def render_page(cfg, content, today, docx_name, docx_href, docx_data):
         "BUILD_DATE": today,
         "ACCENT": cfg.get("accent", "#f7c500"),
         "FONT_FACE": font_face_css(),
+        "TASK_STYLES": (ROOT / "tasks.css").read_text(encoding="utf-8"),
+        "TASK_SCRIPT": (ROOT / "tasks.js").read_text(encoding="utf-8"),
         "FOOTER": footer_html(cfg),
         "HOME_URL": html.escape(cfg.get("home_url") or "#"),
         "LOGO": logo_html(cfg),
@@ -1005,6 +915,7 @@ def render_page(cfg, content, today, docx_name, docx_href, docx_data):
     }.items():
         page = page.replace("{{" + key + "}}", value)
     # Содержимое подставляем последним, чтобы случайные {{…}} в тексте не трогать
+    page = page.replace("{{TASK_DATA}}", tasks)
     return page.replace("{{DOCX_DATA}}", docx_data).replace("{{CONTENT}}", content)
 
 if __name__ == "__main__":
