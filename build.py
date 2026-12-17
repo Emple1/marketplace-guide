@@ -722,6 +722,7 @@ def task_data(content):
         if not task["steps"] or not set(task["scheme"]) <= {"fbs", "fbo"}:
             raise ValueError(f'Некорректный сценарий {task["id"]}')
         refs = {}
+        task["buttons"] = {}
         for link in task["ref"]:
             key = link["id"]
             if key not in heads:
@@ -731,6 +732,8 @@ def task_data(content):
                     continue
                 key = matches[0]
             refs[link["id"]] = key
+            if link.get("button"):
+                task["buttons"][key] = link["button"]
         task["ref"] = list(refs.values())
         for key in task["related"]:
             if key not in keys:

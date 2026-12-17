@@ -1,11 +1,59 @@
-/* Дополнительное окно. Стили основного документа и оглавления не затрагиваются. */
+/* Общая кнопка и переходы из разделов инструкции. */
 #tasksOpen {
   display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding: 0 10px;
   height: 38px; flex: none; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   background: transparent; color: var(--text); border: 0; border-radius: 10px;
 }
-#tasksOpen svg { width: 18px; height: 18px; }
+#tasksOpen svg, .task-actions svg { width: 18px; height: 18px; flex: none; }
 #tasksOpen:hover, #tasks button:hover { color: var(--accent-ink); background: var(--accent-soft); }
+#searchBox #tasksOpen {
+  width: 100%; margin: -4px 0 8px; background: var(--accent-soft); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+}
+#searchBox #tasksOpen svg, .task-actions svg { color: var(--accent-ink); }
+.task-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  margin: 0 0 16px; font-size: 14px; line-height: 1.3;
+}
+.task-actions > span {
+  display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; font-weight: 600;
+}
+.task-actions button {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 34px; padding: 6px 11px; border-radius: 8px; font: inherit; font-weight: 600;
+  cursor: pointer; color: var(--text); background: var(--accent-soft); text-align: left;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.task-actions button::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-right: 2px;
+  border: solid var(--accent-ink); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg);
+}
+.task-actions button:is(:hover, :focus-visible), #searchBox #tasksOpen:hover {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.mp-hidden + .task-actions, .folded + .task-actions,
+.task-actions:not(:has(button:not(.mp-hidden))) { display: none; }
+@media (max-width: 980px) {
+  .topbar #tasksOpen { display: none; }
+  .task-actions button { min-height: 40px; }
+}
+/* В узкой шапке показываем название полностью, сохраняя её высоту 60px. */
+@media (max-width: 540px), (min-width: 601px) and (max-width: 725px) {
+  .brand-title span { white-space: normal; font-size: 14px; line-height: 1.12; }
+}
+@media (max-width: 600px) {
+  .topbar #printBtn { width: 38px; padding: 0; justify-content: center; }
+  .task-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .task-actions > span { margin-bottom: 2px; }
+}
+@media (max-width: 389px) {
+  .topbar { gap: 4px; padding: 0 6px; }
+  .brand { gap: 5px; }
+  .brand img { height: 30px; }
+  .brand-title span { font-size: 12px; }
+}
+
+/* Дополнительное окно. */
 #tasks {
   width: min(750px, 94vw); height: min(840px, 90dvh); padding: 0; overflow: hidden;
   color: var(--text); background: var(--paper); border: 1px solid var(--border);
@@ -99,8 +147,6 @@
 #tasks .task-note::before { content: "Важно"; display: block; font-weight: 650; }
 #tasks a { display: block; color: var(--accent-ink); text-underline-offset: 3px; margin: 6px 0; }
 @media (max-width: 760px) {
-  #tasksOpen { width: 34px; padding: 0; }
-  #tasksOpen span { display: none; }
   #tasks { width: 96vw; max-width: 96vw; height: 94dvh; max-height: 94dvh; }
   #tasks .task-filters { grid-template-columns: 1fr 1fr; padding: 12px; }
   #tasks input { grid-column: 1 / -1; }
@@ -119,6 +165,6 @@
   html:has(#tasks[open]) { overflow: hidden; scrollbar-gutter: stable; }
 }
 @media print {
-  #tasks[open] { display: none; }
+  #tasks[open], .task-actions { display: none; }
   #tasks::backdrop { background: transparent; }
 }

@@ -1106,7 +1106,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
     roots.forEach(function (root) {
       var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], n;
       while ((n = walker.nextNode())) {
-        if (n.parentElement.closest('.mp-hidden, .anchor')) continue;  // свёрнутые разделы ищем — при переходе развернём
+        if (n.parentElement.closest('.mp-hidden, .anchor, .task-actions')) continue;  // свёрнутые разделы ищем — при переходе развернём
         if (test(n.nodeValue).length) nodes.push(n);
       }
       nodes.forEach(function (node) {

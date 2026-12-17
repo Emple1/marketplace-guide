@@ -42,6 +42,19 @@ class ProcessTests(unittest.TestCase):
                     self.assertEqual(self.heads[link["id"]], link["title"])
                 self.assertTrue(set(task["related"]).issubset(t["id"] for t in self.tasks))
 
+    def test_section_buttons(self):
+        labels = set()
+        for task, src in zip(self.tasks, read(ROOT / "processes.json")["processes"]):
+            with self.subTest(task=task["id"]):
+                expected = {r["id"]: r["button"] for r in src["ref"] if "button" in r}
+                self.assertTrue(expected)
+                self.assertEqual(task["buttons"], expected)
+                for section, label in expected.items():
+                    self.assertIn(section, self.heads)
+                    self.assertTrue(label.strip())
+                    self.assertNotIn((section, label), labels)
+                    labels.add((section, label))
+
     def test_illustrations(self):
         for task, original in zip(self.tasks, read(ROOT / "processes.json")["processes"]):
             with self.subTest(task=task["id"]):

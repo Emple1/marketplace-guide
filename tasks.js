@@ -190,7 +190,54 @@
     else query.focus();
   }
 
-  document.getElementById('tasksOpen').onclick = () => show();
+  // На телефоне та же кнопка живёт под поиском в выдвижном меню.
+  const launcher = document.getElementById('tasksOpen');
+  const narrow = matchMedia('(max-width: 980px)');
+  function placeLauncher() {
+    if (narrow.matches) document.getElementById('searchBox').append(launcher);
+    else document.getElementById('themeBtn').before(launcher);
+  }
+  placeLauncher();
+  narrow.addEventListener('change', placeLauncher);
+  launcher.onclick = () => {
+    if (narrow.matches) {
+      closeNav();
+      document.getElementById('menuBtn').focus({preventScroll: true});
+    }
+    show();
+  };
+
+  // Индекс поиска и оглавление уже построены. Кнопки добавляем отдельно от заголовков.
+  const actions = new Map();
+  tasks.forEach(task => {
+    Object.entries(task.buttons).forEach(([id, label]) => {
+      const heading = document.getElementById(id);
+      if (!heading) return;
+      if (!actions.has(id)) {
+        const row = document.createElement('div');
+        row.className = 'task-actions';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'По шагам');
+        const caption = add(row, 'span', 'По шагам');
+        caption.prepend(launcher.querySelector('svg').cloneNode(true));
+        heading.after(row);
+        actions.set(id, row);
+      }
+      const btn = add(actions.get(id), 'button', label);
+      btn.type = 'button';
+      btn.dataset.task = task.id;
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-controls', 'tasks');
+      btn.title = task.title;
+      if (task.mp.length) {
+        btn.dataset.mp = task.mp.join(' ');
+        btn.classList.toggle('mp-hidden', !!mpCurrent && !task.mp.includes(mpCurrent));
+      }
+      btn.onclick = () => show(task);
+    });
+  });
+  // Подключаем кнопки к существующему фильтру, в том числе при сбросе из сценария.
+  tagged = content.querySelectorAll('[data-mp]');
   document.getElementById('tasksClose').onclick = () => panel.close();
   panel.onclick = e => {
     if (e.target !== panel) return;
