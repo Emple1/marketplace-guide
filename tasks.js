@@ -128,8 +128,9 @@
     title.append(task.title);
     const badges = add(article, 'div', '', 'task-badges');
     const markets = task.mp.length ? task.mp.map(code => names.get(code)) : ['Все площадки'];
-    const config = { all: 'Все конфигурации', ut: 'УТ / КА / ERP', unf: 'УНФ / Розница' };
+    const config = { ut: 'УТ 11.5 / КА 2.5 / ERP 2.5', unf: 'УНФ / Розница' };
     [...markets, ...task.scheme.map(code => code.toUpperCase()), config[task.config]]
+      .filter(Boolean)
       .forEach(label => add(badges, 'span', label));
     add(article, 'p', task.lead, 'task-lead');
     const context = add(article, 'dl', '', 'task-context');
