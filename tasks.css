@@ -40,23 +40,63 @@
   width: 100%; padding: 8px 10px; text-align: left; font-weight: 500;
 }
 #tasks .task-link::after { content: "›"; font-size: 22px; color: var(--muted); line-height: 1; }
-#tasks #taskArticle { padding: 22px 34px 40px; outline: none; }
-#tasks h2 { font-size: 26px; line-height: 1.25; margin: 6px 0 10px; }
-#tasks p { margin: 8px 0 16px; }
-#tasks .task-meta { color: var(--muted); font-size: 14px; }
-#tasks .task-path { font-weight: 600; border-left: 3px solid var(--accent); padding: 8px 14px; background: var(--bg); }
-#tasks .task-flow { font-size: 15px; color: var(--accent-ink); font-weight: 600; }
-#tasks dl { margin: 16px 0; display: grid; grid-template-columns: minmax(100px, 24%) 1fr; gap: 8px 16px; font-size: 15px; }
-#tasks dt { font-weight: 650; }
+#tasks:has(#taskArticle:not([hidden])) { width: min(940px, 94vw); }
+#tasks #taskArticle { padding: 24px 40px 40px; outline: none; overflow-wrap: anywhere; }
+#tasks h2 { font-size: 28px; line-height: 1.25; margin: 0 0 12px; }
+#tasks h2 span { color: var(--accent-ink); font-weight: 600; }
+#tasks #taskArticle h3 {
+  font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); margin: 24px 0 14px;
+  letter-spacing: normal; text-transform: none; border: 0; padding: 0;
+}
+#tasks .task-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+#tasks .task-badges span {
+  background: var(--code-bg); border-radius: 6px; padding: 3px 9px;
+  font-weight: 600; font-size: 12px; line-height: 1.5;
+}
+#tasks .task-badges span:first-child { color: var(--accent-ink); background: var(--accent-soft); }
+#tasks .task-lead { margin: 16px 0 14px; font-size: 18px; line-height: 1.45; }
+#tasks .task-context {
+  display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0;
+  padding: 16px 18px; border-radius: 10px; background: var(--bg); font-size: 15px; line-height: 1.45;
+}
+#tasks dt { font-weight: 600; }
 #tasks dd { margin: 0; }
-#tasks ol { padding-left: 25px; margin: 20px 0; }
-#tasks li { padding: 10px 0 10px 6px; border-top: 1px solid var(--border); }
-#tasks li::marker { color: var(--accent-ink); font-weight: 700; }
+#tasks ol { list-style: none; margin: 0; padding: 0; counter-reset: task-step; }
+#tasks li { position: relative; counter-increment: task-step; }
+#tasks li::before {
+  content: counter(task-step); display: grid; place-items: center; font-weight: 650;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+}
+#tasks .task-flow { display: flex; }
+#tasks .task-flow li {
+  flex: 1; padding: 0 8px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.3;
+}
+#tasks .task-flow li::before { margin: 0 auto 9px; }
+#tasks .task-flow li:not(:last-child)::after {
+  content: "→"; position: absolute; top: 0; right: 0; transform: translateX(50%);
+  font-size: 22px; color: var(--muted);
+}
+#tasks .task-branches {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px; margin-top: 20px;
+}
+#tasks .task-branches > div {
+  --line: #289378; border-left: 3px solid var(--line); border-radius: 6px;
+  background: color-mix(in srgb, var(--line) 8%, var(--paper));
+  padding: 12px 14px; font-size: 15px; line-height: 1.43;
+}
+#tasks .task-branches > div:nth-child(3n+2) { --line: #5183e2; }
+#tasks .task-branches > div:nth-child(3n) { --line: #da7657; }
+#tasks .task-branches strong { display: block; margin-bottom: 4px; }
+#tasks .task-steps li { padding: 12px 0 12px 44px; line-height: 1.6; border-top: 1px solid var(--border); }
+#tasks .task-steps li::before {
+  position: absolute; left: 0; top: 12px; width: 26px; height: 26px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
+}
 #tasks summary { margin-top: 6px; color: var(--accent-ink); cursor: pointer; font-size: 14px; font-weight: 600; }
 #tasks details img { display: block; max-width: 100%; margin-top: 10px; border: 1px solid var(--border); }
-#tasks .task-note { padding: 12px 16px; border-radius: 8px; background: var(--warn-bg); }
+#tasks .task-note { padding: 14px 18px; border-radius: 8px; background: var(--warn-bg); border-left: 4px solid var(--warn); }
 #tasks .task-note::before { content: "Важно"; display: block; font-weight: 650; }
-#taskArticle h3 { margin-top: 22px; }
 #tasks a { display: block; color: var(--accent-ink); text-underline-offset: 3px; margin: 6px 0; }
 @media (max-width: 760px) {
   #tasksOpen { width: 34px; padding: 0; }
@@ -65,10 +105,15 @@
   #tasks .task-filters { grid-template-columns: 1fr 1fr; padding: 12px; }
   #tasks input { grid-column: 1 / -1; }
   #tasks header { padding: 6px 14px; min-height: 48px; }
-  #tasks #taskArticle, #tasksResults { padding: 4px 14px 28px; overflow-wrap: anywhere; }
+  #tasks #taskArticle, #tasksResults { padding: 16px 16px 28px; overflow-wrap: anywhere; }
   #tasks h2 { font-size: 22px; }
-  #tasks dl { display: block; }
-  #tasks dt { margin-top: 8px; }
+  #tasks .task-context { grid-template-columns: 1fr; gap: 4px; }
+  #tasks dt:not(:first-child) { margin-top: 8px; }
+  #tasks .task-flow { flex-direction: column; gap: 12px; }
+  #tasks .task-flow li { display: flex; align-items: center; gap: 12px; text-align: left; padding: 0; }
+  #tasks .task-flow li::before { margin: 0; flex: none; }
+  #tasks .task-flow li:not(:last-child)::after { display: none; }
+  #tasks .task-steps li { padding-left: 36px; }
 }
 @media screen {
   html:has(#tasks[open]) { overflow: hidden; scrollbar-gutter: stable; }

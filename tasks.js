@@ -123,22 +123,34 @@
     list.hidden = true;
     article.hidden = back.hidden = false;
     article.replaceChildren();
-    const meta = [task.group, ...task.mp.map(code => names.get(code))];
-    if (task.config === 'ut') meta.push('УТ / КА / ERP');
-    add(article, 'div', meta.join(' · '), 'task-meta');
-    add(article, 'h2', task.title);
-    add(article, 'p', task.when);
-    add(article, 'div', task.where, 'task-path');
-    add(article, 'p', task.lead);
-    add(article, 'div', task.flow.join('  →  '), 'task-flow');
+    const title = add(article, 'h2');
+    add(title, 'span', (tasks.indexOf(task) + 1) + '. ');
+    title.append(task.title);
+    const badges = add(article, 'div', '', 'task-badges');
+    const markets = task.mp.length ? task.mp.map(code => names.get(code)) : ['Все площадки'];
+    const config = { all: 'Все конфигурации', ut: 'УТ / КА / ERP', unf: 'УНФ / Розница' };
+    [...markets, ...task.scheme.map(code => code.toUpperCase()), config[task.config]]
+      .forEach(label => add(badges, 'span', label));
+    add(article, 'p', task.lead, 'task-lead');
+    const context = add(article, 'dl', '', 'task-context');
+    add(context, 'dt', 'Где находится');
+    add(context, 'dd', task.where);
+    add(context, 'dt', 'Когда использовать');
+    add(context, 'dd', task.when);
+
+    add(article, 'h3', 'Как проходит процесс');
+    const flow = add(article, 'ol', '', 'task-flow');
+    task.flow.forEach(label => add(flow, 'li', label));
     if (task.branches.length) {
-      const variants = add(article, 'dl');
+      const variants = add(article, 'div', '', 'task-branches');
       task.branches.forEach(([name, text]) => {
-        add(variants, 'dt', name);
-        add(variants, 'dd', text);
+        const card = add(variants, 'div');
+        add(card, 'strong', name);
+        card.append(text);
       });
     }
-    const ol = add(article, 'ol');
+    add(article, 'h3', 'Пошаговая инструкция');
+    const ol = add(article, 'ol', '', 'task-steps');
     task.steps.forEach(step => displayStep(ol, step));
     add(article, 'p', task.notes, 'task-note');
     if (task.ref.length) {
