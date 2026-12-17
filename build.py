@@ -247,6 +247,10 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
                 return p["id"]
         return None
 
+    # Для удалённых закладок в старом оглавлении есть проверенные замены.
+    guide = json.loads((ROOT / "processes.json").read_text(encoding="utf-8"))
+    process_ids = {p["id"] for p in guide["processes"]}
+    legacy = {norm(label): key for label, key in guide.get("legacy_links", {}).items()}
     for a in soup.find_all("a", href=True):
         if not a["href"].startswith("#"):
             continue
@@ -255,6 +259,8 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
             target = find_by_text(a) or target
         if target in ids:
             a["href"] = "#" + target
+        elif legacy.get(norm(text_of(a))) in process_ids:
+            a["href"] = "#" + legacy[norm(text_of(a))]
         else:
             print(f"  · битая ссылка в документе: «{text_of(a)[:70]}» — раздел, на который она ведёт, удалён")
             a.unwrap()
@@ -343,7 +349,7 @@ def postprocess(fragment, own_doc_id=None, support_url=None, collapsed=(), matri
     if support_url:
         link_support(soup, support_url)
     tag_marketplaces(soup, matrix)
-    return str(soup)
+    return render_processes(soup, guide)
 
 
 # «обратитесь в службу поддержки», «заявки на техподдержку» … — ссылкой делаем слова про поддержку
@@ -546,6 +552,146 @@ def tag_marketplaces(soup, matrix=None):
     for key in matrix:
         if key not in used_rows:
             print(f"  · строка матрицы не нашла раздел: «{key}»")
+
+
+MP_NAMES = dict(wb="Wildberries", ozon="Ozon", ym="Яндекс Маркет", mm="МегаМаркет",
+                ali="AliExpress", mvideo="М.Видео", lamoda="Lamoda")
+
+
+def render_processes(soup, data):
+    """Добавляем навигацию только после разметки исходного документа."""
+    esc = html.escape
+    articles = data["principles"] + data["processes"]
+    ids = {e["id"] for e in soup.select("[id]")}
+    by_id = {}
+    for item in articles:
+        key = item["id"]
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
+            raise ValueError(f"Недопустимый id раздела: {key}")
+        if key in ids or key in by_id or key in {"principles", "how-to", "reference"}:
+            raise ValueError(f"Повтор id раздела: {key}")
+        by_id[key] = item
+
+    # Нумерация не входит в текст и отпечаток. В приложениях бывает h3 сразу за h1.
+    refs, captions, stack = {}, {}, []
+    counts = [0] * 7
+    section = scheme = None
+    for el in soup.find_all(recursive=False):
+        if el.name in ("h1", "h2", "h3"):
+            level = int(el.name[1])
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            depth = len(stack) + 1
+            counts[depth] += 1
+            counts[depth+1:] = [0] * (6-depth)
+            el["data-num"] = "3." + ".".join(map(str, counts[1:depth+1]))
+            el["data-level"] = str(depth + 1)
+            section = el["id"]
+            refs[section] = el
+            models = set(re.findall(r"\bfb[so]\b", el["data-title"].lower()))
+            scheme = " ".join(sorted(models)) if models else (stack[-1][1] if stack else "")
+            stack.append((level, scheme))
+        if scheme:
+            el["data-scheme"] = scheme
+        if el.name == "figure" and el.figcaption and el.img:
+            label = re.sub(r"^Рисунок\s*\d*\s*[-–—.]?\s*", "", text_of(el.figcaption))
+            captions.setdefault((section, label), []).append(el.img)
+
+    def resolve(link):
+        key = link["id"]
+        target = refs.get(key)
+        if target is None:
+            matches = [h for h in refs.values() if norm_title(h["data-title"]) == norm_title(link["title"])]
+            target = matches[0] if len(matches) == 1 else None
+            print(f"  ⚠ processes.json: якорь {key} не найден, " +
+                  (f'замена #{target["id"]}' if target else "ссылка пропущена"))
+        elif target["data-title"] != link["title"]:
+            print(f"  ⚠ processes.json: изменился заголовок #{key}")
+        return target
+
+    def links(item):
+        out = []
+        for key in item.get("related", []):
+            if key not in by_id:
+                print(f"  ⚠ processes.json: нет связанного процесса #{key}")
+                continue
+            out.append(f'<a href="#{esc(key)}">{esc(by_id[key]["title"])}</a>')
+        for link in item["ref"]:
+            h = resolve(link)
+            if h is not None:
+                out.append(f'<a href="#{esc(h["id"])}">{h["data-num"]} · {esc(h["data-title"])}</a>')
+        return '<div class="related"><strong>См. также</strong> ' + " ".join(out) + '</div>'
+
+    def head(level, key, title, num, attrs=""):
+        title, key = esc(title), esc(key)
+        return (f'<h{level} id="{key}" data-title="{title}" data-num="{num}" {attrs}>{title}'
+                f'<a class="anchor" href="#{key}" title="Скопировать ссылку на раздел">{LINK_ICON}</a></h{level}>')
+
+    def flow(labels):
+        return '<div class="process-flow">' + " ".join(f'<span>{esc(t)}</span>' for t in labels) + '</div>'
+
+    def step_html(item, i, step):
+        body = re.sub("«([^»]+)»", r"<strong>«\1»</strong>", esc(step["text"]))
+        shot = step.get("screen")
+        if shot:
+            imgs = captions.get((shot["ref"], shot["caption"]), [])
+            if len(imgs) == 1:
+                img = imgs[0]
+                if not img.get("id"):
+                    img["id"] = f'screen-{item["id"]}-{i}'
+                body += (f' <button class="screen" data-screen="{esc(img["id"])}" '
+                         f'title="{esc(shot["caption"])}">Показать на экране 1С</button>')
+            else:
+                print(f'  ⚠ processes.json: {item["id"]}, рисунок не найден однозначно: {shot}')
+        return f'<li>{body}</li>'
+
+    out = [head(1, "principles", "Назначение и принципы работы", "1"),
+           '<div class="overview">' + flow(data["flow"]) + '</div>']
+    for i, item in enumerate(data["principles"], 1):
+        out += [head(2, item["id"], item["title"], f"1.{i}", 'data-kind="intro"'),
+                f'<div class="intro"><p>{esc(item["lead"])}</p>{links(item)}</div>']
+    out.append(head(1, "how-to", "Как сделать", "2"))
+    groups = {}
+    for i, item in enumerate(data["processes"], 1):
+        group = item["group"]
+        groups.setdefault(group, []).append(item)
+        item["num"] = f"2.{i}"
+    out.append('<div class="directory">')
+    for group, items in groups.items():
+        out.append(f'<div><strong>{esc(group)}</strong>')
+        for p in items:
+            out.append(f'<a href="#{esc(p["id"])}">{esc(p["title"])}</a>')
+        out.append('</div>')
+    out.append('</div>')
+
+    for p in data["processes"]:
+        if not p["scheme"] or set(p["scheme"]) - {"fbs", "fbo"} or not p["steps"]:
+            raise ValueError(f'Проверьте схему и шаги процесса {p["id"]}')
+        mp = p["mp"]
+        filters = f'data-scheme="{esc(" ".join(p["scheme"]))}"'
+        if mp:
+            filters += f' data-mp="{esc(" ".join(mp))}"'
+        attrs = (f'data-kind="process" data-config="{esc(p["config"])}" '
+                 f'data-group="{esc(p["group"])}" {filters}')
+        out.append(head(2, p["id"], p["title"], p["num"], attrs))
+        tags = [MP_NAMES[m] for m in mp] if mp else ["Все площадки"]
+        tags += [m.upper() for m in p["scheme"]]
+        tags.append({"all": "Все конфигурации", "ut": "УТ / КА / ERP", "unf": "УНФ / Розница"}[p["config"]])
+        out.append(f'<div class="process" {filters}><div class="badges">' +
+                   ' '.join(f'<span>{t}</span>' for t in tags) + '</div> ')
+        out.append(f'<p class="lead">{esc(p["lead"])}</p> <div class="option-context">'
+                   f'<b>Где находится</b> <span>{esc(p["where"])}</span> '
+                   f'<b>Когда использовать</b> <span>{esc(p["when"])}</span></div>')
+        out.append('<div class="subtitle">Как проходит процесс</div>' + flow(p["flow"]))
+        if p["branches"]:
+            out.append('<div class="process-branches">' + ' '.join(
+                f'<div><strong>{esc(label)}</strong> {esc(body)}</div>' for label, body in p["branches"]) + '</div> ')
+        out.append('<div class="subtitle">Пошаговая инструкция</div><ol class="process-steps">' +
+                   ' '.join(step_html(p, i, step) for i, step in enumerate(p["steps"], 1)) + '</ol>')
+        out.append(f'<div class="important"><strong>Важно</strong> {esc(p["notes"])}</div>{links(p)}</div>')
+    out.append(head(1, "reference", "Функции и возможности", "3"))
+    return "\n".join(out) + "\n" + str(soup)
+
 
 
 def footer_html(cfg):

@@ -102,12 +102,7 @@ body {
   position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; overflow-x: hidden;
   padding: 20px 14px 40px 20px; border-right: 1px solid var(--border); background: var(--bg);
 }
-/* Поиск всегда виден вверху панели, оглавление листается под ним */
-.search-box {
-  position: sticky; top: -20px; z-index: 2; margin: -20px -14px 4px -20px; padding: 20px 14px 4px 20px;
-  background: inherit; border-bottom: 1px solid transparent;
-}
-.search-box.stuck { border-bottom-color: var(--border); }
+
 .search { display: block; position: relative; margin-bottom: 14px; }
 .search input {
   width: 100%; height: 40px; padding: 0 56px 0 36px; border-radius: 10px;
@@ -377,6 +372,125 @@ mark.hit.current { outline: 2px solid var(--accent); }
   .fold-btn { display: none !important; }
   .fold-fade::after { display: none; }
 }
+/* Чтение и навигация */
+:root { --sidebar-w: 350px; --pad: clamp(24px, 3vw, 46px); }
+@media screen {
+  .layout { max-width: 1540px; height: calc(100dvh - 60px); }
+  .main, .sidebar { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .main { padding: 26px clamp(18px, 3vw, 60px) 80px; }
+  .doc { max-width: 940px; padding: 0; border: 0; background: none; box-shadow: none; }
+  .sidebar { background: var(--paper); position: relative; top: 0; padding: 0 16px 40px; }
+  .content :is(h1,h2,h3,h4,p) { scroll-margin-top: 20px; }
+  .content > h1 { margin: 32px 0 16px; border: none; padding: 0; }
+  .content > h2[data-kind], .topic, .overview, .directory, .intro, .process, .hero {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 26px var(--pad);
+  }
+  .content > h2[data-kind] { margin: 18px 0 0; border-bottom: 0; border-radius: 16px 16px 0 0; padding-bottom: 10px; font-size: 24px; }
+  .content > h2[data-kind="process"] { font-size: 28px; margin-top: 30px; }
+  .intro, .process { border-top: 0; border-radius: 0 0 16px 16px; padding-top: 4px; }
+  .topic { margin-bottom: 16px; }
+  .topic > :first-child { margin-top: 0; padding: 0; border: 0; scroll-margin-top: 46px; }
+  .topic:has(> .mp-hidden:first-child) { display: none; }
+}
+.topbar > .spacer { flex: 1 4 120px; }
+.topbar .search { margin: 0; flex: 1 1 500px; min-width: 0; max-width: 540px; }
+.topbar .search input { padding-right: 78px; }
+.search input:not(:placeholder-shown) ~ kbd, .search input:placeholder-shown ~ button { display: none; }
+#clearQuery { position: absolute; right: 6px; top: 6px; cursor: pointer; border: 0; border-radius: 6px; padding: 5px 8px; color: var(--text); background: var(--btn); font: inherit; font-size: 13px; }
+.topbar .brand { flex: 0 1 415px; }
+.search-box { position: sticky; top: 0; margin: 0 -16px 14px; padding: 18px 16px 14px; background: var(--paper); border-bottom-color: var(--border); }
+.search-info { margin: 10px 0 0; }
+#filters { display: flex; gap: 8px; align-items: center; }
+#market { min-width: 0; flex: 1; font: inherit; font-size: 14px; background: var(--paper); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px; }
+#schemeFilter { display: flex; padding: 3px; background: var(--code-bg); border-radius: 8px; }
+#schemeFilter .chip-btn { border-radius: 6px; border: none; background: transparent; padding: 5px 9px; font-weight: 600; }
+#schemeFilter .on { background: var(--accent); }
+.results:not(:empty) ~ nav { display: none; }
+.r-type { display: inline-block; font-size: 11px; font-weight: 650; color: var(--accent-ink); background: var(--accent-soft); padding: 1px 6px; margin-bottom: 5px; border-radius: 4px; }
+.toc .l1 > a { margin-top: 12px; font-size: 16px; }
+.toc .l2 > a { padding-left: 22px; }
+.toc .l3 > a { padding-left: 32px; }
+.toc .l4 > a { padding-left: 42px; font-size: 13px; }
+.toc .l3 .toc-tog { left: 12px; }
+.toc li.group-start::before { content: attr(data-group); display: block; font-size: 13px; font-weight: 650; line-height: 1.25; border-left: 3px solid var(--accent); padding-left: 10px; margin: 16px 4px 6px; }
+.toc a.active { box-shadow: inset 3px 0 var(--accent); color: var(--text); }
+.hero { position: relative; overflow: hidden; margin: 0 0 26px; padding-block: 32px; }
+.hero h1 { max-width: 70%; font-size: clamp(26px, 2.4vw, 36px); letter-spacing: -.025em; margin-bottom: 20px; }
+.hero svg.cover { position: absolute; right: 3%; height: 86%; width: 25%; top: 7%; color: var(--text); }
+.shortcuts { display: flex; gap: 8px; flex-wrap: wrap; }
+.whats-new { margin-bottom: 18px; }
+.content [data-num]::before { content: attr(data-num); color: var(--accent-ink); margin-right: .4em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.content .directory { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 32px; }
+.directory strong { display: block; border-bottom: 2px solid var(--accent); margin-bottom: 8px; }
+.directory a { display: block; font-size: 15px; text-decoration: none; margin-top: 6px; color: var(--text); }
+.directory a:hover, .related a:hover, .screen:hover { text-decoration: underline; }
+.directory > div:not(:has(a:not([hidden]))) { display:none; }
+.directory a[hidden] { display: none; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.badges span { font-size: 12px; font-weight: 600; line-height: 1.5; padding: 3px 9px; background: var(--code-bg); border-radius: 6px; }
+.badges span:first-child { background: var(--accent-soft); color: var(--accent-ink); }
+.content .lead { font-size: 18px; line-height: 1.45; }
+.option-context { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; background: var(--bg); padding: 16px 18px; font-size: 15px; border-radius: 10px; line-height: 1.45; }
+.option-context b { font-weight: 600; }
+.subtitle { margin: 24px 0 12px; font-size: 20px; line-height: 1.3; font-weight: 650; }
+.process-flow { display: flex; align-items: center; counter-reset: flow; }
+.process-flow span { position: relative; flex: 1; font-size: 14px; font-weight: 600; text-align: center; line-height: 1.3; align-self: stretch; padding: 0 8px; }
+.process-flow span::before, .process-steps li::before { display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto 9px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 650; counter-increment: flow; content: counter(flow); }
+.process-flow span:not(:last-child)::after { content: "→"; font-size: 22px; color: var(--muted); position: absolute; right: 0; top: 0; transform: translateX(50%); }
+.process-branches { margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 10px; }
+.process-branches > div { --line: #289378; border-left: 3px solid var(--line); background: color-mix(in srgb,var(--line) 8%,var(--paper)); border-radius: 6px; padding: 12px 14px; line-height: 1.43; font-size: 15px; }
+.process-branches > div:nth-child(3n+2) { --line: #5183e2; }
+.process-branches > div:nth-child(3n) { --line: #da7657; }
+.process-branches strong { display: block; margin-bottom: 4px; }
+.content .process-steps { padding: 0; list-style: none; counter-reset: flow; }
+.process-steps li { position: relative; padding: 12px 0 12px 44px; margin: 0; border-top: 1px solid var(--border); line-height: 1.6; break-inside: avoid; }
+.process-steps li::before { position: absolute; left: 0; top: 12px; width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; }
+.screen { color: var(--accent-ink); display: block; background: none; border: 0; font: inherit; font-weight: 600; font-size: 14px; padding: 0; margin-top: 5px; cursor: zoom-in; text-align: left; }
+.screen::before { content: "↗"; margin-right: 6px; }
+.important { border-radius: 8px; padding: 14px 18px; background: var(--warn-bg); border-left: 4px solid var(--warn); }
+.important strong { display: block; }
+.related { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 14px; line-height: 1.5; }
+.related a { text-decoration: none; }
+@media screen and (max-width: 980px) {
+  .sidebar { position: fixed; top: 60px; height: auto; width: min(94vw,350px); }
+  .topbar .brand-title { display: none; }
+  .topbar .brand { flex: none; }
+  .topbar .search { max-width: none; }
+  .topbar > .spacer { display: none; }
+  .main { padding: 16px 14px 60px; }
+}
+@media screen and (max-width: 680px) {
+  :root { --pad: 18px; }
+  .topbar { gap: 6px; padding: 0 8px; }
+  .layout { height: calc(100dvh - 106px); }
+  .layout::after { content: "Руководство пользователя"; position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 96px 12px 14px; color: var(--muted); font-size: 12px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border); background: var(--paper); }
+  .sidebar { bottom: 0; }
+  .topbar .brand, .topbar .label, .search kbd, .hero .cover { display: none; }
+  .topbar .btn { padding: 0; width: 34px; justify-content: center; }
+  .topbar .search input:placeholder-shown { padding-right: 6px; }
+  .topbar:has(input:focus) .btn:not(#menuBtn) { display:none; }
+  .hero h1 { max-width: none; }
+  .hero { padding-block: 20px; }
+  .directory, .content .directory, .option-context { grid-template-columns: 1fr; }
+  .option-context { gap: 4px; }
+  .option-context b:nth-child(3) { margin-top: 8px; }
+  .content > h2[data-kind], .content > h2[data-kind="process"] { font-size: 22px; }
+  .process-flow { flex-direction: column; gap: 12px; }
+  .process-flow span { text-align: left; display: flex; gap: 12px; align-items: center; padding: 0; }
+  .process-flow span::before { margin: 0; flex: none; }
+  .process-flow span:not(:last-child)::after { display: none; }
+  .process-steps li { padding-left: 36px; }
+  .main { padding-inline: 8px; padding-bottom: 34px; }
+  .totop { right: 8px; bottom: 4px; }
+  .totop.up { right: 54px; bottom: 4px; }
+  .totop.on { display: inline-flex; }
+  .totop:not(.on) { display: none; }
+}
+@media print {
+  .hero .cover, .shortcuts, .screen, .mp-banner { display:none; }
+  .process-flow, .process-branches, .option-context { break-inside: avoid; }
+}
+
 </style>
 </head>
 <body>
@@ -389,6 +503,11 @@ mark.hit.current { outline: 2px solid var(--accent); }
     <a class="brand-logo" href="{{HOME_URL}}" target="_blank" rel="noopener" title="Сайт модуля «Управление маркетплейсами на 1С»">{{LOGO}}</a>
     <a class="brand-title" href="#" id="toTop" title="В начало инструкции"><span>{{TITLE}}</span></a>
   </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" aria-label="Поиск по инструкции" placeholder="Поиск по инструкции" autocomplete="off">
+      <kbd>Ctrl K</kbd>
+    <button id="clearQuery">Сбросить</button></div>
   <div class="spacer"></div>
   <button class="btn icon" id="themeBtn" aria-label="Сменить тему" title="Светлая / тёмная тема">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -397,7 +516,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
     <span class="label">PDF</span>
   </button>
-  <a class="btn primary" id="wordBtn" href="{{DOCX_HREF}}" download="{{DOCX_NAME}}" title="Скачать инструкцию в формате Word (.docx)">
+  <a class="btn primary" id="wordBtn" href="{{DOCX_HREF}}" download="{{DOCX_NAME}}" title="Скачать исходный справочник без пошаговых сценариев (.docx)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
     <span class="label">Скачать Word</span>
   </a>
@@ -406,12 +525,15 @@ mark.hit.current { outline: 2px solid var(--accent); }
 <div class="layout">
   <aside class="sidebar" id="sidebar">
     <div class="search-box" id="searchBox">
-    <label class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Поиск: например, «заказы вб»" autocomplete="off">
-      <kbd>Ctrl K</kbd>
-    </label>
-    <div class="search-info" id="qInfo">
+    <div id="filters">
+      <select id="market" aria-label="Маркетплейс"></select>
+      <div id="schemeFilter" role="group" aria-label="Схема работы">
+        <button class="chip-btn" data-model="">Все</button>
+        <button class="chip-btn" data-model="fbs">FBS</button>
+        <button class="chip-btn" data-model="fbo">FBO</button>
+      </div>
+    </div>
+    <div class="search-info" id="qInfo" role="status">
       <span id="qCount"></span><span class="spacer"></span>
       <button id="qPrev" aria-label="Предыдущее">↑</button><button id="qNext" aria-label="Следующее">↓</button>
     </div>
@@ -428,19 +550,32 @@ mark.hit.current { outline: 2px solid var(--accent); }
   </aside>
   <div class="scrim" id="scrim"></div>
 
-  <main class="main">
+  <main class="main" id="reader" tabindex="0" aria-label="Текст инструкции">
     <article class="doc">
       <div class="hero">
         <div class="kicker">{{KICKER}}</div>
         <h1>{{TITLE}}</h1>
-        <div class="mp-filter" id="mpFilter" hidden>
-          <div class="mp-title">Показать настройки для маркетплейса</div>
-          <div class="chips" id="mpChips"></div>
+        <div class="shortcuts">
+          <a class="btn primary" href="#how-to">Выбрать задачу →</a>
+          <a class="btn" href="#reference">Справочник</a>
         </div>
+        <svg class="cover" viewBox="0 0 210 160" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="109" cy="82" r="73" fill="var(--accent-soft)"/>
+          <g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M37 53 103 20l64 32v68l-64 33-66-34Z" fill="var(--paper)"/>
+            <path d="m37 53 66 33 64-34-64-32Z" fill="var(--accent)"/>
+            <path d="m103 86 0 67 64-33V52Z" fill="var(--accent)" fill-opacity=".52"/>
+            <path d="M62 41 128 73v23l14-7V65L76 34" fill="var(--paper)"/>
+            <path d="m50 98 27 14m-27-6 15 8"/>
+            <circle cx="163" cy="118" r="26" fill="var(--accent)"/>
+            <path d="m151 118 8 8 16-17" stroke="#1a1a1a" stroke-width="4"/>
+            <path d="M14 38h15M21.5 31v14m154-25h12m-6-6v12"/>
+          </g>
+        </svg>
       </div>
       <div class="mp-banner" id="mpBanner" hidden>
-        <span>Показаны разделы только по <b id="mpName"></b> и общие разделы.</span>
-        <button class="chip-btn" id="mpReset">Показать все маркетплейсы</button>
+        <span>Выбрано <b id="mpName"></b>. Общие разделы тоже видны.</span>
+        <button class="chip-btn" id="mpReset">Сбросить фильтры</button>
       </div>
       <details class="whats-new" id="whatsNew" hidden>
         <summary>Что нового <span class="wn-count" id="wnCount"></span></summary>
@@ -467,6 +602,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
 {{DOCX_DATA}}
 <script>
 (function () {
+  var reader = document.getElementById('reader');
   var content = document.getElementById('content');
   var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                 set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -554,7 +690,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
     if ('IntersectionObserver' in window) {
       var imgIO = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) { if (en.isIntersecting) { showImg(en.target); imgIO.unobserve(en.target); } });
-      }, { rootMargin: '2500px 0px' });
+      }, { root: reader, rootMargin: '2500px 0px' });
       lazyImgs.forEach(function (img) { imgIO.observe(img); });
     } else {
       lazyImgs.forEach(showImg);
@@ -571,9 +707,10 @@ mark.hit.current { outline: 2px solid var(--accent); }
                 'stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   var items = [], stack = [], manual = {}, autoOpen = {};
   heads.forEach(function (h) {
-    var li = document.createElement('li'), a = document.createElement('a'), level = +h.tagName[1];
+    var li = document.createElement('li'), a = document.createElement('a'), level = +(h.dataset.level || h.tagName[1]);
     li.className = 'l' + level;
-    a.href = '#' + h.id; a.textContent = h.getAttribute('data-title') || h.textContent;
+    a.href = '#' + h.id; a.textContent = h.dataset.num + '  ' + (h.dataset.title || h.textContent);
+    if (h.dataset.group) li.dataset.group = h.dataset.group;
     li.appendChild(a); toc.appendChild(li); links[h.id] = a;
     while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
     var it = { id: h.id, li: li, level: level, parents: stack.map(function (x) { return x.id; }), kids: 0 };
@@ -581,7 +718,8 @@ mark.hit.current { outline: 2px solid var(--accent); }
     items.push(it); stack.push(it);
   });
   var tocMode = store.get('toc-mode') || 'auto';  // auto | all
-  function isOpen(id) { return id in manual ? manual[id] : (tocMode === 'all' || !!autoOpen[id]); }
+  function fixed(id) { return id === 'principles' || id === 'how-to'; }
+  function isOpen(id) { if (fixed(id)) return true; return id in manual ? manual[id] : (tocMode === 'all' || !!autoOpen[id]); }
   function layoutToc() {
     items.forEach(function (it) {
       it.li.classList.toggle('toc-closed', !it.parents.every(isOpen));
@@ -589,7 +727,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
     });
   }
   items.forEach(function (it) {
-    if (!it.kids) return;
+    if (!it.kids || fixed(it.id)) return;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'toc-tog'; b.innerHTML = CHEVRON;
     b.setAttribute('aria-label', 'Развернуть / свернуть');
@@ -599,7 +737,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
   });
   function setActiveBranch(id) {
     autoOpen = {};
-    items.forEach(function (it) { if (it.id === id) { it.parents.forEach(function (p) { autoOpen[p] = 1; }); autoOpen[id] = 1; } });
+    items.forEach(function (it) { if (it.id === id) { it.parents.forEach(function (p) { autoOpen[p] = 1; delete manual[p]; }); autoOpen[id] = 1; } });
     layoutToc();
   }
   document.getElementById('tocOpenAll').onclick = function () {
@@ -614,7 +752,8 @@ mark.hit.current { outline: 2px solid var(--accent); }
       var cur = null;
       for (var i = 0; i < heads.length; i++) {
         if (heads[i].offsetParent === null) continue;  // скрыт фильтром
-        if (heads[i].getBoundingClientRect().top < 120) cur = heads[i].id;
+        if (heads[i].getBoundingClientRect().top >= reader.getBoundingClientRect().top + 64) break;
+        cur = heads[i].id;
       }
       if (!cur && heads.length) cur = heads[0].id;
       if (cur !== window.__tocCur) { window.__tocCur = cur; setActiveBranch(cur); }
@@ -632,7 +771,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
       }
   }
   var spyTimer = null, spyTail = null;
-  addEventListener('scroll', function () {
+  reader.addEventListener('scroll', function () {
     clearTimeout(spyTail); spyTail = setTimeout(spy, 150);  // и ещё раз, когда прокрутка остановилась
     if (spyTimer) return;
     spyTimer = setTimeout(function () { spyTimer = null; spy(); }, 100);
@@ -642,47 +781,55 @@ mark.hit.current { outline: 2px solid var(--accent); }
   /* Фильтр по маркетплейсу: разделы помечены при сборке атрибутом data-mp */
   var MP = [['wb', 'Wildberries'], ['ozon', 'Ozon'], ['ym', 'Яндекс Маркет'], ['mm', 'МегаМаркет'],
             ['ali', 'AliExpress'], ['mvideo', 'М.Видео'], ['lamoda', 'Lamoda']];
-  var tagged = content.querySelectorAll('[data-mp]');
-  // Кнопка — только для маркетплейсов, у которых есть свои разделы (заголовки)
-  var present = MP.filter(function (m) {
-    return content.querySelector('[data-mp-own~="' + m[0] + '"]');
-  });
-  var chips = document.getElementById('mpChips'), mpCurrent = '';
+  var market = document.getElementById('market'), models = document.querySelectorAll('[data-model]');
+  var tagged = content.querySelectorAll('[data-mp],[data-scheme]');
+  var params = new URL(location.href).searchParams;
+  var scheme = params.get('scheme') || '';
+  if (!['fbs', 'fbo'].includes(scheme)) scheme = '';
+  market.add(new Option('Все площадки', ''));
+  MP.forEach(function (m) { market.add(new Option(m[1], m[0])); });
   function applyMp(code, keepScroll) {
-    mpCurrent = code;
+    market.value = code;
     tagged.forEach(function (el) {
-      el.classList.toggle('mp-hidden', !!code && el.getAttribute('data-mp').split(' ').indexOf(code) < 0);
+      var wrongMp = code && el.dataset.mp && !el.dataset.mp.split(' ').includes(code);
+      var wrongScheme = scheme && el.dataset.scheme && !el.dataset.scheme.split(' ').includes(scheme);
+      el.classList.toggle('mp-hidden', !!(wrongMp || wrongScheme));
     });
-    heads.forEach(function (h) { links[h.id].parentNode.classList.toggle('mp-hidden', h.classList.contains('mp-hidden')); });
-    chips.querySelectorAll('.chip-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.mp === code); });
-    var banner = document.getElementById('mpBanner');
-    banner.hidden = !code;
-    if (code) document.getElementById('mpName').textContent = present.filter(function (m) { return m[0] === code; })[0][1];
+    var group = '';
+    heads.forEach(function (h) {
+      var li = links[h.id].parentNode, hidden = h.classList.contains('mp-hidden');
+      li.classList.toggle('mp-hidden', hidden);
+      li.classList.toggle('group-start', !hidden && !!h.dataset.group && group !== h.dataset.group);
+      if (!hidden) group = h.dataset.group;
+    });
+    content.querySelectorAll('.directory a').forEach(function (a) {
+      a.hidden = document.getElementById(a.hash.slice(1)).classList.contains('mp-hidden');
+    });
+    models.forEach(function (b) {
+      b.classList.toggle('on', b.dataset.model === scheme);
+      b.setAttribute('aria-pressed', b.dataset.model === scheme);
+    });
+    document.getElementById('mpBanner').hidden = !(code || scheme);
+    document.getElementById('mpName').textContent =
+      [code && market.selectedOptions[0].text, scheme.toUpperCase()].filter(Boolean).join(' · ');
     store.set('mp-filter', code);
     renderNew();
     try {
       var u = new URL(location.href);
       if (code) u.searchParams.set('mp', code); else u.searchParams.delete('mp');
+      if (scheme) u.searchParams.set('scheme', scheme); else u.searchParams.delete('scheme');
+      if (!keepScroll) u.hash = '';
       history.replaceState(null, '', u);
     } catch (e) {}
     if (q && q.value.trim().length >= 2) run();
-    if (!keepScroll) document.querySelector('.doc').scrollIntoView();
+    if (!keepScroll && (!q || !q.value.trim())) { reader.scrollTop = 0; spy(); }
   }
-  if (present.length > 1) {
-    document.getElementById('mpFilter').hidden = false;
-    [['', 'Все']].concat(present).forEach(function (m) {
-      var b = document.createElement('button');
-      b.className = 'chip-btn'; b.dataset.mp = m[0]; b.textContent = m[1];
-      b.onclick = function () { applyMp(m[0]); };
-      chips.appendChild(b);
-    });
-    document.getElementById('mpReset').onclick = function () { applyMp(''); };
-    var start = '';
-    try { start = new URL(location.href).searchParams.get('mp') || ''; } catch (e) {}
-    if (!start) start = store.get('mp-filter') || '';
-    if (!present.some(function (m) { return m[0] === start; })) start = '';
-    applyMp(start, true);
-  }
+  function resetFilters() { scheme = ''; applyMp(''); }
+  market.onchange = function () { applyMp(market.value); };
+  models.forEach(function (b) { b.onclick = function () { scheme = b.dataset.model; applyMp(market.value); }; });
+  document.getElementById('mpReset').onclick = resetFilters;
+  var start = params.get('mp') || store.get('mp-filter') || '';
+  applyMp(MP.some(function (m) { return m[0] === start; }) ? start : '', true);
 
   /* Что нового: changes.json кладёт ночная публикация (добавленные / обновлённые разделы за 2 недели) */
   var newData = null, wnBox = document.getElementById('whatsNew');
@@ -708,16 +855,16 @@ mark.hit.current { outline: 2px solid var(--accent); }
     fetch('changes.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; })
       .then(function (data) { newData = data || []; renderNew(); }).catch(function () {});
   }
-  wnBox.open = store.get('mp-new') !== 'closed';
+  wnBox.open = store.get('mp-new') === 'open';
   wnBox.addEventListener('toggle', function () { store.set('mp-new', wnBox.open ? 'open' : 'closed'); });
 
   var sbEl = document.getElementById('sidebar'), sBox = document.getElementById('searchBox');
-  sbEl.addEventListener('scroll', function () { sBox.classList.toggle('stuck', sbEl.scrollTop > 0); }, { passive: true });
+
 
   /* Сворачиваемые разделы: видно начало (первый абзац), остальное — по кнопке */
   var folds = [];
   content.querySelectorAll('[data-fold]').forEach(function (h) {
-    var rest = [], el = h.nextElementSibling, level = +h.tagName[1];
+    var rest = [], el = h.nextElementSibling, level = +(h.dataset.level || h.tagName[1]);
     while (el && !(/^H[1-6]$/.test(el.tagName) && +el.tagName[1] <= level)) { rest.push(el); el = el.nextElementSibling; }
     var lead = rest[0] && rest[0].tagName === 'P' ? rest.shift() : null;
     if (!rest.length) return;
@@ -784,7 +931,15 @@ mark.hit.current { outline: 2px solid var(--accent); }
   /* Лайтбокс */
   var lb = document.getElementById('lightbox'), lbImg = lb.querySelector('img');
   content.addEventListener('click', function (e) {
-    if (e.target.tagName === 'IMG' && e.target.getAttribute('src')) { lbImg.src = e.target.src; lb.classList.add('on'); }
+    if (e.target.tagName === 'IMG' && e.target.getAttribute('src')) { lbImg.alt = e.target.alt; lbImg.src = e.target.src; lb.classList.add('on'); }
+  });
+  content.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-screen]');
+    if (!btn) return;
+    var img = document.getElementById(btn.dataset.screen);
+    if (img.dataset.src) showImg(img);
+    if (!img.getAttribute('src')) { say('Рисунок ещё загружается. Повторите через несколько секунд.'); return; }
+    lbImg.alt = btn.title; lbImg.src = img.src; lb.classList.add('on');
   });
   lb.onclick = function () { lb.classList.remove('on'); };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { lb.classList.remove('on'); closeNav(); } });
@@ -792,17 +947,17 @@ mark.hit.current { outline: 2px solid var(--accent); }
   /* Круглые кнопки «вниз»/«вверх» (в конец и в начало инструкции); наверх — и по клику на название в шапке */
   var toEnd = document.getElementById('totop'), toTopBtn = document.getElementById('toTopBtn');
   function toggleEnd() {
-    var left = document.documentElement.scrollHeight - (scrollY + innerHeight);
+    var left = reader.scrollHeight - (reader.scrollTop + reader.clientHeight);
     toEnd.classList.toggle('on', left > 800);   // у самого конца кнопка «вниз» не нужна
-    toTopBtn.classList.toggle('on', scrollY > 800);  // у самого верха кнопка «вверх» не нужна
+    toTopBtn.classList.toggle('on', reader.scrollTop > 800);  // у самого верха кнопка «вверх» не нужна
   }
-  addEventListener('scroll', toggleEnd, { passive: true });
+  reader.addEventListener('scroll', toggleEnd, { passive: true });
   setTimeout(toggleEnd, 0);
   // Мгновенно, без плавной прокрутки: иначе по дороге начнут грузиться все скриншоты
-  toEnd.onclick = function () { scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); };
+  toEnd.onclick = function () { reader.scrollTo({ top: reader.scrollHeight, behavior: 'instant' }); };
   function goTop(e) {
     if (e) e.preventDefault();
-    scrollTo({ top: 0, behavior: 'instant' });
+    reader.scrollTo({ top: 0, behavior: 'instant' });
     history.replaceState(null, '', location.href.split('#')[0]);
   }
   toTopBtn.onclick = goTop;
@@ -915,6 +1070,9 @@ mark.hit.current { outline: 2px solid var(--accent); }
   }
   function typoLimit(len) { return len >= 6 ? 2 : len >= 4 ? 1 : 0; }
 
+  function sectionLevel(el) {
+    return +(el.dataset.level || +el.tagName[1] + (el.dataset.num ? 0 : 1));
+  }
   // Индекс: для каждого раздела — частоты основ в названии, пути и тексте (с подразделами)
   function stemCounts(list, into) {
     list.forEach(function (w) { var s = stemRu(w); into[s] = (into[s] || 0) + 1; });
@@ -925,12 +1083,13 @@ mark.hit.current { outline: 2px solid var(--accent); }
   var df = {}, surface = {}, sumLen = { title: 0, crumbs: 0, text: 0 };
   all.forEach(function (el, idx) {
     if (!/^H[1-6]$/.test(el.tagName) || !el.id) return;
-    var level = +el.tagName[1];
+    var level = sectionLevel(el);
     while (trail.length && trail[trail.length - 1].level >= level) trail.pop();
     var els = [el], text = {}, len = 0, size = 0;
     for (var k = idx + 1; k < all.length; k++) {
       var e = all[k];
-      if (/^H[1-6]$/.test(e.tagName) && +e.tagName[1] <= level) break;
+      if (fixed(el.id) || el.id === 'reference') break;
+      if (/^H[1-6]$/.test(e.tagName) && sectionLevel(e) <= level) break;
       els.push(e);
       var c = elStems[k] || stemCounts(words(e.getAttribute('data-title') || e.textContent), {});
       for (var s in c) { text[s] = (text[s] || 0) + c[s]; len += c[s]; }
@@ -1059,6 +1218,7 @@ mark.hit.current { outline: 2px solid var(--accent); }
         if (add) { score += add; hit++; }
       }
       if (!hit) return;
+      if (s.h.dataset.kind === 'process') score *= 1.65;
       (hit === terms.length ? full : part).push({ s: s, score: score, hit: hit, terms: terms });
     });
     var out = full;
@@ -1140,7 +1300,12 @@ mark.hit.current { outline: 2px solid var(--accent); }
   // Сниппет: кусок текста раздела вокруг первого совпадения, найденные слова выделены
   function snippet(r) {
     var text = '';
-    for (var i = 1; i < r.s.els.length && text.length < 4000; i++) text += ' ' + r.s.els[i].textContent;
+    if (r.s.h.dataset.kind === 'intro') text = r.s.els[1].textContent;
+    if (r.s.h.dataset.kind === 'process') {
+      text = Array.from(r.s.els[1].querySelectorAll('.lead,.option-context span,.process-steps li,.important'))
+        .map(function (node) { return node.textContent.replace('Показать на экране 1С', ''); }).join(' ');
+    }
+    for (var i = 1; !r.s.h.dataset.kind && i < r.s.els.length && text.length < 4000; i++) text += ' ' + r.s.els[i].textContent;
     text = text.replace(/\s+/g, ' ');
     var test = wordRanges(r.terms), first = test(text);
     if (!first.length) return null;
@@ -1187,6 +1352,10 @@ mark.hit.current { outline: 2px solid var(--accent); }
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'result';
       var t = document.createElement('span'); t.className = 'r-title'; t.textContent = r.s.title;
+      if (r.s.h.dataset.kind === 'process') {
+        var badge = document.createElement('span'); badge.className = 'r-type';
+        badge.textContent = 'Процесс'; b.appendChild(badge);
+      }
       b.appendChild(t);
       if (r.s.crumbs.length) {
         var c = document.createElement('span'); c.className = 'r-crumbs';
@@ -1211,20 +1380,24 @@ mark.hit.current { outline: 2px solid var(--accent); }
     history.replaceState(null, '', location.href.split('#')[0] + '#' + r.s.h.id);
     r.s.h.classList.remove('flash'); void r.s.h.offsetWidth; r.s.h.classList.add('flash');
     info.classList.remove('on');
-    closeNav();
+    q.blur(); closeNav();
   }
   function run() {
+    clearTimeout(timer);
     clear();
     var term = q.value.trim().toLowerCase();
     if (term.length < 2) { found = []; render(); info.classList.remove('on'); return; }
+    document.body.classList.remove('nav-hidden');
+    if (matchMedia('(max-width: 980px)').matches) document.body.classList.add('nav-open');
+    sbEl.scrollTop = 0;
     found = smartAll(term);
     var phrases = [term], altTerm = en2ru(term);
     if (altTerm !== term && /[a-z]/.test(term) && !/[а-я]/.test(term)) phrases.push(altTerm);
     mark([content], phraseRanges(phrases));
     render(!found.length && !hits.length);
     info.classList.add('on');
-    if (hits.length) cnt.textContent = 'Точных совпадений в тексте: ' + hits.length;
-    else cnt.textContent = found.length ? 'Точных совпадений в тексте нет' : 'Ничего не найдено';
+    if (hits.length) cnt.textContent = 'Разделов ' + found.length + ' · совпадений ' + hits.length;
+    else cnt.textContent = found.length ? 'Найдено разделов ' + found.length : 'Ничего не найдено';
     document.getElementById('qPrev').hidden = document.getElementById('qNext').hidden = !hits.length;
   }
   function go(i) {
@@ -1246,6 +1419,9 @@ mark.hit.current { outline: 2px solid var(--accent); }
     }
     sel = i;
   }
+  document.getElementById('clearQuery').onclick = function () {
+    clearTimeout(timer); q.value = ''; run(); spy();
+  };
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 250); });
   q.addEventListener('keydown', function (e) {
     var n = found.length;
@@ -1260,6 +1436,39 @@ mark.hit.current { outline: 2px solid var(--accent); }
   });
   document.getElementById('qNext').onclick = function () { go(pos + 1); };
   document.getElementById('qPrev').onclick = function () { go(pos - 1); };
+
+  // Индекс и сворачивание используют плоский исходный документ. После индексации
+  // объединяем содержимое каждой статьи справочника для оформления.
+  var topic;
+  all.forEach(function (el) {
+    if (el.dataset.level) {
+      topic = document.createElement('section');
+      topic.className = 'topic';
+      content.insertBefore(topic, el);
+    }
+    if (topic) topic.appendChild(el);
+  });
+  function reveal(hash) {
+    var target;
+    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (e) { return; }
+    if (!target || !content.contains(target)) return;
+    if (target.closest('.mp-hidden') || target.closest('.topic')?.firstElementChild.classList.contains('mp-hidden')) {
+      scheme = ''; applyMp('', true);
+      say('Фильтры сброшены для перехода к разделу');
+    }
+    unfold(target);
+    target.scrollIntoView({block: 'start'});
+    spy();
+  }
+  window.addEventListener('hashchange', function () { reveal(location.hash); });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]:not(.anchor)');
+    if (!a || e.defaultPrevented || !a.hash || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (q.value && !a.closest('#toc')) { q.value = ''; run(); }
+    closeNav();
+    if (a.hash === location.hash) reveal(a.hash);
+  });
+  if (location.hash) window.addEventListener('load', function () { reveal(location.hash); });
 
   // Горячие клавиши: Ctrl+K или «/» — в поиск, Esc в поле — очистить
   document.addEventListener('keydown', function (e) {
