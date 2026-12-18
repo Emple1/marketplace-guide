@@ -127,21 +127,30 @@
     add(title, 'span', (tasks.indexOf(task) + 1) + '. ');
     title.append(task.title);
     const badges = add(article, 'div', '', 'task-badges');
-    const markets = task.mp.length ? task.mp.map(code => names.get(code)) : ['Все площадки'];
+    const markets = task.mp.length ? task.mp.map(code => names.get(code)) : task.from_doc ? [] : ['Все площадки'];
     const config = { ut: 'УТ 11.5 / КА 2.5 / ERP 2.5', unf: 'УНФ / Розница' };
-    [...markets, ...task.scheme.map(code => code.toUpperCase()), config[task.config]]
+    const source = task.from_doc ? ['Из основной инструкции'] : [];
+    [...source, ...markets, ...task.scheme.map(code => code.toUpperCase()), config[task.config]]
       .filter(Boolean)
       .forEach(label => add(badges, 'span', label));
-    add(article, 'p', task.lead, 'task-lead');
-    const context = add(article, 'dl', '', 'task-context');
-    add(context, 'dt', 'Где находится');
-    add(context, 'dd', task.where);
-    add(context, 'dt', 'Когда использовать');
-    add(context, 'dd', task.when);
+    if (task.lead) add(article, 'p', task.lead, 'task-lead');
+    if (task.where || task.when) {
+      const context = add(article, 'dl', '', 'task-context');
+      if (task.where) {
+        add(context, 'dt', 'Где находится');
+        add(context, 'dd', task.where);
+      }
+      if (task.when) {
+        add(context, 'dt', 'Когда использовать');
+        add(context, 'dd', task.when);
+      }
+    }
 
-    add(article, 'h3', 'Как проходит процесс');
-    const flow = add(article, 'ol', '', 'task-flow');
-    task.flow.forEach(label => add(flow, 'li', label));
+    if (task.flow.length) {
+      add(article, 'h3', 'Как проходит процесс');
+      const flow = add(article, 'ol', '', 'task-flow');
+      task.flow.forEach(label => add(flow, 'li', label));
+    }
     if (task.branches.length) {
       const variants = add(article, 'div', '', 'task-branches');
       task.branches.forEach(([name, text]) => {
@@ -153,7 +162,7 @@
     add(article, 'h3', 'Пошаговая инструкция');
     const ol = add(article, 'ol', '', 'task-steps');
     task.steps.forEach(step => displayStep(ol, step));
-    add(article, 'p', task.notes, 'task-note');
+    if (task.notes) add(article, 'p', task.notes, 'task-note');
     if (task.ref.length) {
       add(article, 'h3', 'В инструкции');
       task.ref.forEach(id => {

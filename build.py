@@ -696,6 +696,59 @@ def media_index(docx_bytes):
     return {hashlib.sha1(z.read(n)).hexdigest(): n for n in z.namelist() if n.startswith("word/media/")}
 
 
+DOC_STEPS_MARKER = re.compile(r"По шагам(?:\s+[—–-]\s+(.+))?", re.I)
+
+
+def apply_document_steps(doc, tasks):
+    """Используем только явно отмеченные автором нумерованные списки."""
+    section = None
+    imported = set()
+    existing = list(tasks)
+    for node in doc.find_all(["h1", "h2", "h3", "p"], recursive=False):
+        if node.name != "p":
+            section = node if node.has_attr("id") else None
+            continue
+        marker = DOC_STEPS_MARKER.fullmatch(text_of(node))
+        if not marker:
+            continue
+        if section is None:
+            raise ValueError("Поместите «По шагам» после заголовка раздела.")
+        anchor, section_title = section["id"], section["data-title"]
+        place = f"«По шагам» в разделе «{section_title}»"
+        ordered = node.find_next_sibling()
+        if ordered is None or ordered.name != "ol":
+            raise ValueError(f"{place}: сразу после пометки нужен нумерованный список.")
+        items = ordered.find_all("li", recursive=False)
+        if not items or ordered.select_one("li ol, li ul") or any(not text_of(li) for li in items):
+            raise ValueError(f"{place}: укажите непустые шаги без вложенных списков.")
+        title = marker[1]
+        if title:
+            candidates = [t for t in existing if anchor in t["ref"] and t["title"].casefold() == title.casefold()]
+        else:
+            candidates = [t for t in existing if anchor in t["buttons"]]
+        if len(candidates) > 1:
+            raise ValueError(f"{place}: укажите полное название нужного сценария после тире.")
+        if candidates:
+            task = candidates[0]
+            task["buttons"].setdefault(anchor, task["title"])
+        else:
+            title = title or section_title
+            key = hashlib.sha256(f"{anchor}\n{title.casefold()}".encode("utf-8")).hexdigest()[:16]
+            task = {
+                "id": "doc-" + key, "title": title, "group": "Из основной инструкции",
+                "mp": section.get("data-mp", "").split(), "scheme": [],
+                "config": None, "ref": [anchor], "buttons": {anchor: title}, "related": [],
+            }
+            tasks.append(task)
+        if task["id"] in imported:
+            raise ValueError(f"{place}: сценарий «{task['title']}» указан повторно.")
+        imported.add(task["id"])
+        task.update({
+            "from_doc": True, "steps": [{"text": text_of(li)} for li in items],
+            "flow": [], "branches": [], "where": "", "when": "", "lead": "", "notes": "",
+        })
+
+
 def task_data(content):
     """Связи подсказок с готовым документом, без изменения его HTML и индекса."""
     tasks = json.loads((ROOT / "processes.json").read_text(encoding="utf-8"))["processes"]
@@ -749,6 +802,10 @@ def task_data(content):
                 step["caption"] = shot["caption"]
             else:
                 print(f'  ⚠ processes.json: проверьте рисунок {shot["caption"]} в #{section}')
+    apply_document_steps(doc, tasks)
+    keys = [task["id"] for task in tasks]
+    if len(set(keys)) != len(keys) or set(keys).intersection(heads):
+        raise ValueError("Повтор id сценария или совпадение с якорем инструкции")
     return json.dumps(tasks, ensure_ascii=False).replace("<", "\\u003c")
 
 
